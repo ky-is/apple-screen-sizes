@@ -391,6 +391,8 @@
       { id: "ipad-mini", name: "iPad mini (7th Gen)", category: "iPad", pxW: 1488, pxH: 2266, ptW: 744, ptH: 1133, scale: "2×", color: "#00C7BE", phase: 12 },
 
       // iPhones (3x Retina)
+      { id: "iphone-duo-inner", name: 'iPhone Duo — Inner (7.6")', category: "iPhone", pxW: 1878, pxH: 2670, ptW: 626, ptH: 890, scale: "3×", color: "#00E5A0", phase: 2 },
+      { id: "iphone-duo-outer", name: 'iPhone Duo — Outer (5.4")', category: "iPhone", pxW: 1398, pxH: 2034, ptW: 466, ptH: 678, scale: "3×", color: "#FF6B00", phase: 5 },
       { id: "iphone-pro-max", name: 'iPhone 16/17/18 Pro Max (6.9")', category: "iPhone", pxW: 1320, pxH: 2868, ptW: 440, ptH: 956, scale: "3×", color: "#007AFF", phase: 1 },
       { id: "iphone-plus", name: 'iPhone 16 Plus / 15 Pro Max (6.7")', category: "iPhone", pxW: 1290, pxH: 2796, ptW: 430, ptH: 932, scale: "3×", color: "#5856D6", phase: 4 },
       { id: "iphone-air", name: 'iPhone Air (6.5")', category: "iPhone", pxW: 1260, pxH: 2736, ptW: 420, ptH: 912, scale: "3×", color: "#AF52DE", phase: 7 },
@@ -529,7 +531,11 @@
         const s = isPt ? 0.56 : 1.0;
         const lx = margin + maxW + legendGap;
         const ly = margin;
-        const panelH = Math.round(1120 * s);
+        const visibleCount = DEVICES.filter((d) => state.visible.has(d.id)).length;
+        const visibleCats = ["iPad", "iPhone"].filter((cat) =>
+          DEVICES.some((d) => d.category === cat && state.visible.has(d.id))
+        ).length;
+        const panelH = Math.round((220 + visibleCount * 50 + visibleCats * 60) * s);
 
         ctx.save();
         ctx.fillStyle = "rgba(18, 20, 26, 0.88)";
