@@ -258,6 +258,22 @@
       border: 1px solid var(--border);
     }
 
+    .btn-ghost {
+      background: var(--bg);
+      border: 1px solid var(--border);
+      color: var(--text);
+      font-size: 11.5px;
+      font-weight: 500;
+      padding: 5px 10px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: background 0.15s ease;
+    }
+
+    .btn-ghost:hover {
+      background: var(--surface-2);
+    }
+
     .canvas-stage {
       flex: 1;
       overflow: auto;
@@ -367,6 +383,7 @@
 
       <div class="toolbar-group">
         <span class="status-pill" id="canvasInfo">—</span>
+        <button class="btn-ghost" id="copyLinkBtn" type="button">Copy Link</button>
         <div class="segmented" id="bgToggle">
           <button data-val="checker" class="active">Transparent</button>
           <button data-val="dark">Dark</button>
@@ -656,6 +673,7 @@
       const layout = renderToCanvas(canvas, state.showLegend, state.showRulers);
       lastLayout = layout;
       canvasInfoEl.textContent = `${layout.totalW} × ${layout.totalH} ${state.unit}`;
+      if (typeof syncHash === "function") syncHash();
 
       if (state.zoom === "fit") {
         const availW = stage.clientWidth - 72;
@@ -766,6 +784,7 @@
     wireSegmented("bgToggle", (val) => {
       state.bg = val;
       stage.className = `canvas-stage bg-${val}`;
+      syncHash();
     });
 
     document.getElementById("optSafeArea").addEventListener("change", (e) => {
@@ -867,10 +886,92 @@
       link.click();
     });
 
+    const BG_VALS = ["checker", "dark", "light"];
+    const ZOOM_VALS = ["fit", "0.25", "0.5", "1"];
+
+    function encodeState() {
+      let bits = 0;
+      DEVICES.forEach((d, i) => {
+        if (state.visible.has(d.id)) bits |= (1 << i);
+      });
+      if (state.unit === "pt") bits |= (1 << 13);
+      if (state.orientation === "landscape") bits |= (1 << 14);
+      if (state.align === "center") bits |= (1 << 15);
+      if (state.showSafeArea) bits |= (1 << 16);
+      if (state.showLegend) bits |= (1 << 17);
+      if (state.showRulers) bits |= (1 << 18);
+      bits |= ((Math.max(0, BG_VALS.indexOf(state.bg)) & 3) << 19);
+      bits |= ((Math.max(0, ZOOM_VALS.indexOf(state.zoom)) & 3) << 21);
+      return bits.toString(36);
+    }
+
+    function decodeState(hashStr) {
+      const raw = (hashStr || "").replace(/^#/, "").trim();
+      if (!raw || !/^[0-9a-z]+$/i.test(raw)) return false;
+      const bits = parseInt(raw, 36);
+      if (!Number.isFinite(bits) || bits < 0) return false;
+
+      state.visible = new Set(DEVICES.filter((_, i) => (bits & (1 << i)) !== 0).map((d) => d.id));
+      state.unit = (bits & (1 << 13)) ? "pt" : "px";
+      state.orientation = (bits & (1 << 14)) ? "landscape" : "portrait";
+      state.align = (bits & (1 << 15)) ? "center" : "topleft";
+      state.showSafeArea = (bits & (1 << 16)) !== 0;
+      state.showLegend = (bits & (1 << 17)) !== 0;
+      state.showRulers = (bits & (1 << 18)) !== 0;
+      state.bg = BG_VALS[(bits >> 19) & 3] || "checker";
+      state.zoom = ZOOM_VALS[(bits >> 21) & 3] || "fit";
+      return true;
+    }
+
+    function syncControlsFromState() {
+      const setSeg = (id, val) => {
+        document.getElementById(id).querySelectorAll("button").forEach((b) => {
+          b.classList.toggle("active", b.dataset.val === val);
+        });
+      };
+      setSeg("unitToggle", state.unit);
+      setSeg("orientToggle", state.orientation);
+      setSeg("alignToggle", state.align);
+      setSeg("zoomToggle", state.zoom);
+      setSeg("bgToggle", state.bg);
+      stage.className = `canvas-stage bg-${state.bg}`;
+      document.getElementById("optSafeArea").checked = state.showSafeArea;
+      document.getElementById("optLegend").checked = state.showLegend;
+      document.getElementById("optRulers").checked = state.showRulers;
+    }
+
+    function syncHash() {
+      const code = encodeState();
+      if (location.hash !== `#${code}`) {
+        history.replaceState(null, "", `#${code}`);
+      }
+    }
+
+    const copyLinkBtn = document.getElementById("copyLinkBtn");
+    copyLinkBtn.addEventListener("click", async () => {
+      syncHash();
+      try {
+        await navigator.clipboard.writeText(location.href);
+        copyLinkBtn.textContent = "Copied!";
+        setTimeout(() => { copyLinkBtn.textContent = "Copy Link"; }, 1400);
+      } catch (_) {}
+    });
+
+    window.addEventListener("hashchange", () => {
+      if (decodeState(location.hash)) {
+        syncControlsFromState();
+        buildDeviceList();
+        updatePreview();
+      }
+    });
+
     window.addEventListener("resize", () => {
       if (state.zoom === "fit") updatePreview();
     });
 
+    if (decodeState(location.hash)) {
+      syncControlsFromState();
+    }
     buildDeviceList();
     updatePreview();
   </script>
