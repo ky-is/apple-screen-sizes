@@ -1,0 +1,754 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Modern iPad &amp; iPhone Screen Sizes — Pixel-Accurate Overlay</title>
+  <style>
+    :root {
+      --bg: #0d0e12;
+      --surface: #161820;
+      --surface-2: #1e212b;
+      --border: rgba(255, 255, 255, 0.09);
+      --text: #f3f4f6;
+      --muted: #9ca3af;
+      --accent: #007aff;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Display", "Inter", system-ui, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      height: 100vh;
+      display: flex;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    aside {
+      width: 340px;
+      flex-shrink: 0;
+      background: var(--surface);
+      border-right: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .sidebar-header {
+      padding: 20px 20px 14px;
+      border-bottom: 1px solid var(--border);
+    }
+
+    .sidebar-header h1 {
+      font-size: 16px;
+      font-weight: 600;
+      letter-spacing: -0.01em;
+    }
+
+    .sidebar-header p {
+      font-size: 12px;
+      color: var(--muted);
+      margin-top: 4px;
+    }
+
+    .controls {
+      padding: 14px 20px;
+      border-bottom: 1px solid var(--border);
+      display: grid;
+      gap: 10px;
+    }
+
+    .control-row {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 8px;
+    }
+
+    .control-label {
+      font-size: 12px;
+      color: var(--muted);
+      font-weight: 500;
+    }
+
+    .segmented {
+      display: inline-flex;
+      background: var(--bg);
+      border: 1px solid var(--border);
+      border-radius: 8px;
+      padding: 2px;
+    }
+
+    .segmented button {
+      background: transparent;
+      border: none;
+      color: var(--muted);
+      font-size: 11px;
+      font-weight: 500;
+      padding: 4px 9px;
+      border-radius: 6px;
+      cursor: pointer;
+      transition: all 0.15s ease;
+    }
+
+    .segmented button.active {
+      background: var(--surface-2);
+      color: var(--text);
+      box-shadow: 0 1px 2px rgba(0, 0, 0, 0.3);
+    }
+
+    .device-list {
+      flex: 1;
+      overflow-y: auto;
+      padding: 12px 14px 20px;
+    }
+
+    .section-header {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      padding: 8px 6px 6px;
+      font-size: 11px;
+      font-weight: 600;
+      letter-spacing: 0.06em;
+      color: var(--muted);
+      text-transform: uppercase;
+    }
+
+    .section-header button {
+      background: none;
+      border: none;
+      color: var(--accent);
+      font-size: 11px;
+      cursor: pointer;
+      font-weight: 500;
+    }
+
+    .device-item {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 10px;
+      border-radius: 8px;
+      cursor: pointer;
+      transition: background 0.12s ease, opacity 0.12s ease;
+      user-select: none;
+    }
+
+    .device-item:hover {
+      background: rgba(255, 255, 255, 0.05);
+    }
+
+    .device-item.hidden {
+      opacity: 0.4;
+    }
+
+    .device-item.highlighted {
+      background: rgba(255, 255, 255, 0.09);
+    }
+
+    .swatch {
+      width: 22px;
+      height: 0;
+      border-top: 3px dotted currentColor;
+      flex-shrink: 0;
+    }
+
+    .device-info {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .device-name {
+      font-size: 12.5px;
+      font-weight: 500;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .device-meta {
+      font-size: 11px;
+      color: var(--muted);
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      margin-top: 1px;
+    }
+
+    .sidebar-footer {
+      padding: 14px 20px;
+      border-top: 1px solid var(--border);
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+    }
+
+    .btn-primary {
+      width: 100%;
+      padding: 10px 14px;
+      border-radius: 8px;
+      border: none;
+      background: var(--accent);
+      color: #fff;
+      font-size: 13px;
+      font-weight: 600;
+      cursor: pointer;
+      transition: filter 0.15s ease;
+    }
+
+    .btn-primary:hover {
+      filter: brightness(1.1);
+    }
+
+    .export-opts {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      font-size: 11.5px;
+      color: var(--muted);
+    }
+
+    .export-opts label {
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+    }
+
+    /* Main Viewport */
+    main {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      position: relative;
+    }
+
+    .toolbar {
+      height: 48px;
+      padding: 0 18px;
+      background: var(--surface);
+      border-bottom: 1px solid var(--border);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      flex-shrink: 0;
+    }
+
+    .toolbar-group {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .status-pill {
+      font-size: 11.5px;
+      font-family: ui-monospace, "SF Mono", Menlo, monospace;
+      color: var(--muted);
+      background: var(--bg);
+      padding: 4px 10px;
+      border-radius: 6px;
+      border: 1px solid var(--border);
+    }
+
+    .canvas-stage {
+      flex: 1;
+      overflow: auto;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      padding: 36px;
+      position: relative;
+    }
+
+    .canvas-stage.bg-checker {
+      background-color: #181a20;
+      background-image:
+        linear-gradient(45deg, #22252e 25%, transparent 25%),
+        linear-gradient(-45deg, #22252e 25%, transparent 25%),
+        linear-gradient(45deg, transparent 75%, #22252e 75%),
+        linear-gradient(-45deg, transparent 75%, #22252e 75%);
+      background-size: 20px 20px;
+      background-position: 0 0, 0 10px, 10px -10px, -10px 0px;
+    }
+
+    .canvas-stage.bg-dark {
+      background: #0b0c10;
+    }
+
+    .canvas-stage.bg-light {
+      background: #f4f5f7;
+    }
+
+    #previewCanvas {
+      display: block;
+      image-rendering: auto;
+    }
+
+    .hover-tooltip {
+      position: fixed;
+      pointer-events: none;
+      background: rgba(16, 18, 24, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      color: #fff;
+      padding: 6px 10px;
+      border-radius: 7px;
+      font-size: 12px;
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.45);
+      display: none;
+      z-index: 100;
+      white-space: nowrap;
+    }
+  </style>
+</head>
+<body>
+  <aside>
+    <div class="sidebar-header">
+      <h1>Apple Screen Sizes</h1>
+      <p>Pixel-accurate modern iPad &amp; iPhone overlay</p>
+    </div>
+
+    <div class="controls">
+      <div class="control-row">
+        <span class="control-label">Units</span>
+        <div class="segmented" id="unitToggle">
+          <button data-val="px" class="active">Physical px</button>
+          <button data-val="pt">Logical pt</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span class="control-label">Orientation</span>
+        <div class="segmented" id="orientToggle">
+          <button data-val="portrait" class="active">Portrait</button>
+          <button data-val="landscape">Landscape</button>
+        </div>
+      </div>
+
+      <div class="control-row">
+        <span class="control-label">Alignment</span>
+        <div class="segmented" id="alignToggle">
+          <button data-val="topleft" class="active">Top-Left</button>
+          <button data-val="center">Centered</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="device-list" id="deviceList"></div>
+
+    <div class="sidebar-footer">
+      <div class="export-opts">
+        <label><input type="checkbox" id="optLegend" checked /> Legend</label>
+        <label><input type="checkbox" id="optRulers" checked /> Rulers</label>
+      </div>
+      <button class="btn-primary" id="exportBtn">Download Transparent PNG (1:1)</button>
+    </div>
+  </aside>
+
+  <main>
+    <div class="toolbar">
+      <div class="toolbar-group">
+        <span class="control-label">Zoom</span>
+        <div class="segmented" id="zoomToggle">
+          <button data-val="fit" class="active">Fit</button>
+          <button data-val="0.25">25%</button>
+          <button data-val="0.5">50%</button>
+          <button data-val="1">100% (1:1)</button>
+        </div>
+      </div>
+
+      <div class="toolbar-group">
+        <span class="status-pill" id="canvasInfo">—</span>
+        <div class="segmented" id="bgToggle">
+          <button data-val="checker" class="active">Transparent</button>
+          <button data-val="dark">Dark</button>
+          <button data-val="light">Light</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="canvas-stage bg-checker" id="stage">
+      <canvas id="previewCanvas"></canvas>
+    </div>
+  </main>
+
+  <div class="hover-tooltip" id="tooltip"></div>
+
+  <script>
+    const DEVICES = [
+      // iPads (2x Retina)
+      { id: "ipad-pro-13", name: 'iPad Pro 13" (M4/M5)', category: "iPad", pxW: 2064, pxH: 2752, ptW: 1032, ptH: 1376, scale: "2×", color: "#FF3B30", phase: 0 },
+      { id: "ipad-air-13", name: 'iPad Air 13" (M2–M4)', category: "iPad", pxW: 2048, pxH: 2732, ptW: 1024, ptH: 1366, scale: "2×", color: "#FF9500", phase: 3 },
+      { id: "ipad-pro-11", name: 'iPad Pro 11" (M4/M5)', category: "iPad", pxW: 1668, pxH: 2420, ptW: 834, ptH: 1210, scale: "2×", color: "#E5A900", phase: 6 },
+      { id: "ipad-air-11", name: 'iPad Air 11" / iPad 11th', category: "iPad", pxW: 1640, pxH: 2360, ptW: 820, ptH: 1180, scale: "2×", color: "#34C759", phase: 9 },
+      { id: "ipad-mini", name: "iPad mini (7th Gen)", category: "iPad", pxW: 1488, pxH: 2266, ptW: 744, ptH: 1133, scale: "2×", color: "#00C7BE", phase: 12 },
+
+      // iPhones (3x Retina)
+      { id: "iphone-pro-max", name: 'iPhone 16/17/18 Pro Max (6.9")', category: "iPhone", pxW: 1320, pxH: 2868, ptW: 440, ptH: 956, scale: "3×", color: "#007AFF", phase: 1 },
+      { id: "iphone-plus", name: 'iPhone 16 Plus / 15 Pro Max (6.7")', category: "iPhone", pxW: 1290, pxH: 2796, ptW: 430, ptH: 932, scale: "3×", color: "#5856D6", phase: 4 },
+      { id: "iphone-air", name: 'iPhone Air (6.5")', category: "iPhone", pxW: 1260, pxH: 2736, ptW: 420, ptH: 912, scale: "3×", color: "#AF52DE", phase: 7 },
+      { id: "iphone-pro", name: 'iPhone 17 / 17 Pro / 18 Pro (6.3")', category: "iPhone", pxW: 1206, pxH: 2622, ptW: 402, ptH: 874, scale: "3×", color: "#FF2D55", phase: 10 },
+      { id: "iphone-std", name: 'iPhone 16 / 15 / 15 Pro (6.1")', category: "iPhone", pxW: 1179, pxH: 2556, ptW: 393, ptH: 852, scale: "3×", color: "#30B0C7", phase: 13 },
+      { id: "iphone-e", name: 'iPhone 17e / 16e / 14 (6.1")', category: "iPhone", pxW: 1170, pxH: 2532, ptW: 390, ptH: 844, scale: "3×", color: "#A2845E", phase: 16 },
+    ];
+
+    const DEFAULT_DISABLED = new Set([
+      "ipad-air-13",
+      "ipad-air-11",
+      "iphone-plus",
+      "iphone-std",
+    ]);
+
+    const state = {
+      unit: "px",
+      orientation: "portrait",
+      align: "topleft",
+      zoom: "fit",
+      bg: "checker",
+      visible: new Set(DEVICES.filter((d) => !DEFAULT_DISABLED.has(d.id)).map((d) => d.id)),
+      hoveredId: null,
+      showLegend: true,
+      showRulers: true,
+    };
+
+    const canvas = document.getElementById("previewCanvas");
+    const stage = document.getElementById("stage");
+    const deviceListEl = document.getElementById("deviceList");
+    const canvasInfoEl = document.getElementById("canvasInfo");
+
+    function getDims(dev) {
+      const w = state.unit === "px" ? dev.pxW : dev.ptW;
+      const h = state.unit === "px" ? dev.pxH : dev.ptH;
+      return state.orientation === "portrait" ? { w, h } : { w: h, h: w };
+    }
+
+    function computeLayout(includeLegend, includeRulers) {
+      const active = DEVICES.filter((d) => state.visible.has(d.id));
+      const allDims = (active.length ? active : DEVICES).map(getDims);
+      const maxW = Math.max(...allDims.map((d) => d.w));
+      const maxH = Math.max(...allDims.map((d) => d.h));
+
+      const isPt = state.unit === "pt";
+      const margin = includeRulers ? (isPt ? 56 : 100) : (isPt ? 24 : 40);
+      const legendGap = includeLegend ? (isPt ? 44 : 80) : 0;
+      const legendW = includeLegend ? (isPt ? 420 : 760) : 0;
+
+      const totalW = margin + maxW + legendGap + legendW + margin;
+      const totalH = margin + maxH + margin;
+      return { maxW, maxH, margin, legendGap, legendW, totalW, totalH, isPt };
+    }
+
+    function renderToCanvas(targetCanvas, includeLegend, includeRulers) {
+      const layout = computeLayout(includeLegend, includeRulers);
+      const { maxW, maxH, margin, legendGap, legendW, totalW, totalH, isPt } = layout;
+
+      targetCanvas.width = totalW;
+      targetCanvas.height = totalH;
+
+      const ctx = targetCanvas.getContext("2d");
+      ctx.clearRect(0, 0, totalW, totalH);
+
+      // Rulers
+      if (includeRulers) {
+        const step = isPt ? 200 : 500;
+        const tickLen = isPt ? 8 : 14;
+        const fontSize = isPt ? 12 : 20;
+        ctx.save();
+        ctx.strokeStyle = "rgba(150, 155, 170, 0.75)";
+        ctx.fillStyle = "rgba(150, 155, 170, 0.9)";
+        ctx.lineWidth = isPt ? 1 : 2;
+        ctx.font = `500 ${fontSize}px ui-monospace, "SF Mono", Menlo, monospace`;
+
+        ctx.textAlign = "center";
+        ctx.textBaseline = "bottom";
+        for (let x = 0; x <= maxW; x += step) {
+          const px = margin + x;
+          ctx.beginPath();
+          ctx.moveTo(px, margin - tickLen - 2);
+          ctx.lineTo(px, margin - 2);
+          ctx.stroke();
+          ctx.fillText(String(x), px, margin - tickLen - 6);
+        }
+
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        for (let y = 0; y <= maxH; y += step) {
+          const py = margin + y;
+          ctx.beginPath();
+          ctx.moveTo(margin - tickLen - 2, py);
+          ctx.lineTo(margin - 2, py);
+          ctx.stroke();
+          if (y > 0) ctx.fillText(String(y), margin - tickLen - 8, py);
+        }
+        ctx.restore();
+      }
+
+      // Draw pixel-accurate dotted rectangles
+      const baseLineWidth = isPt ? 2.5 : 5;
+      const dotGap = isPt ? 8 : 14;
+
+      DEVICES.forEach((dev) => {
+        if (!state.visible.has(dev.id)) return;
+        const { w, h } = getDims(dev);
+        const isHovered = state.hoveredId === dev.id;
+        const isDimmed = state.hoveredId && !isHovered;
+
+        const lw = isHovered ? baseLineWidth * 1.5 : baseLineWidth;
+        const half = lw / 2;
+
+        const ox = state.align === "topleft" ? margin : margin + Math.floor((maxW - w) / 2);
+        const oy = state.align === "topleft" ? margin : margin + Math.floor((maxH - h) / 2);
+
+        ctx.save();
+        ctx.strokeStyle = dev.color;
+        ctx.globalAlpha = isDimmed ? 0.18 : 0.96;
+        ctx.lineWidth = lw;
+        ctx.lineCap = "round";
+        ctx.lineJoin = "round";
+        ctx.setLineDash([1, dotGap]);
+        ctx.lineDashOffset = -dev.phase;
+        ctx.strokeRect(ox + half, oy + half, w - lw, h - lw);
+
+        if (isHovered) {
+          ctx.fillStyle = dev.color;
+          ctx.globalAlpha = 0.08;
+          ctx.fillRect(ox, oy, w, h);
+        }
+        ctx.restore();
+      });
+
+      // Optional Legend baked into canvas (great for PNG export)
+      if (includeLegend) {
+        const s = isPt ? 0.56 : 1.0;
+        const lx = margin + maxW + legendGap;
+        const ly = margin;
+        const panelH = Math.round(1120 * s);
+
+        ctx.save();
+        ctx.fillStyle = "rgba(18, 20, 26, 0.88)";
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.14)";
+        ctx.lineWidth = 2 * s;
+        roundRect(ctx, lx, ly, legendW, panelH, 24 * s);
+        ctx.fill();
+        ctx.stroke();
+
+        const pad = 36 * s;
+        let cy = ly + 44 * s;
+        ctx.textAlign = "left";
+        ctx.textBaseline = "top";
+        ctx.fillStyle = "#ffffff";
+        ctx.font = `700 ${Math.round(32 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        ctx.fillText("Modern iPad & iPhone Screens", lx + pad, cy);
+
+        cy += 44 * s;
+        ctx.fillStyle = "rgba(180, 185, 198, 0.9)";
+        ctx.font = `400 ${Math.round(20 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+        const unitLabel = state.unit === "px" ? "1:1 Native Physical Pixels" : "1:1 Logical Points (pt)";
+        const alignLabel = state.align === "topleft" ? "Top-Left Aligned" : "Centered";
+        ctx.fillText(`${unitLabel}  •  ${alignLabel}`, lx + pad, cy);
+
+        cy += 52 * s;
+
+        ["iPad", "iPhone"].forEach((cat) => {
+          const items = DEVICES.filter((d) => d.category === cat && state.visible.has(d.id));
+          if (!items.length) return;
+          ctx.fillStyle = "rgba(150, 156, 172, 0.95)";
+          ctx.font = `600 ${Math.round(21 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+          ctx.fillText(cat === "iPad" ? "iPAD (2× RETINA)" : "iPHONE (3× RETINA)", lx + pad, cy);
+          cy += 38 * s;
+
+          items.forEach((dev) => {
+            const { w, h } = getDims(dev);
+            ctx.save();
+            ctx.strokeStyle = dev.color;
+            ctx.lineWidth = 6 * s;
+            ctx.lineCap = "round";
+            ctx.setLineDash([1, 11 * s]);
+            ctx.beginPath();
+            ctx.moveTo(lx + pad + 4 * s, cy + 13 * s);
+            ctx.lineTo(lx + pad + 58 * s, cy + 13 * s);
+            ctx.stroke();
+            ctx.restore();
+
+            ctx.fillStyle = "#ffffff";
+            ctx.font = `500 ${Math.round(22 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
+            ctx.textAlign = "left";
+            ctx.fillText(dev.name, lx + pad + 76 * s, cy);
+
+            ctx.fillStyle = dev.color;
+            ctx.font = `500 ${Math.round(21 * s)}px ui-monospace, "SF Mono", Menlo, monospace`;
+            ctx.textAlign = "right";
+            ctx.fillText(`${w}×${h}`, lx + legendW - pad, cy + 1 * s);
+
+            cy += 50 * s;
+          });
+          cy += 22 * s;
+        });
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = "rgba(140, 146, 162, 0.85)";
+        ctx.font = `400 ${Math.round(19 * s)}px ui-monospace, "SF Mono", Menlo, monospace`;
+        ctx.fillText(`Canvas: ${totalW}×${totalH} ${state.unit}`, lx + pad, ly + panelH - 46 * s);
+        ctx.restore();
+      }
+
+      return layout;
+    }
+
+    function roundRect(ctx, x, y, w, h, r) {
+      ctx.beginPath();
+      ctx.moveTo(x + r, y);
+      ctx.arcTo(x + w, y, x + w, y + h, r);
+      ctx.arcTo(x + w, y + h, x, y + h, r);
+      ctx.arcTo(x, y + h, x, y, r);
+      ctx.arcTo(x, y, x + w, y, r);
+      ctx.closePath();
+    }
+
+    function updatePreview() {
+      const layout = renderToCanvas(canvas, state.showLegend, state.showRulers);
+      canvasInfoEl.textContent = `${layout.totalW} × ${layout.totalH} ${state.unit}`;
+
+      if (state.zoom === "fit") {
+        const availW = stage.clientWidth - 72;
+        const availH = stage.clientHeight - 72;
+        const scale = Math.min(1, availW / layout.totalW, availH / layout.totalH);
+        canvas.style.width = `${Math.round(layout.totalW * scale)}px`;
+        canvas.style.height = `${Math.round(layout.totalH * scale)}px`;
+      } else {
+        const z = parseFloat(state.zoom);
+        canvas.style.width = `${Math.round(layout.totalW * z)}px`;
+        canvas.style.height = `${Math.round(layout.totalH * z)}px`;
+      }
+    }
+
+    function buildDeviceList() {
+      deviceListEl.innerHTML = "";
+      ["iPad", "iPhone"].forEach((cat) => {
+        const header = document.createElement("div");
+        header.className = "section-header";
+        const items = DEVICES.filter((d) => d.category === cat);
+        const allOn = items.every((d) => state.visible.has(d.id));
+        header.innerHTML = `
+          <span>${cat}s (${items.length})</span>
+          <button type="button">${allOn ? "Hide all" : "Show all"}</button>
+        `;
+        header.querySelector("button").addEventListener("click", () => {
+          items.forEach((d) => {
+            if (allOn) state.visible.delete(d.id);
+            else state.visible.add(d.id);
+          });
+          buildDeviceList();
+          updatePreview();
+        });
+        deviceListEl.appendChild(header);
+
+        items.forEach((dev) => {
+          const { w, h } = getDims(dev);
+          const el = document.createElement("div");
+          el.className = "device-item" + (state.visible.has(dev.id) ? "" : " hidden");
+          el.innerHTML = `
+            <span class="swatch" style="color:${dev.color}"></span>
+            <div class="device-info">
+              <div class="device-name">${dev.name}</div>
+              <div class="device-meta">${w} × ${h} ${state.unit} · ${dev.scale}</div>
+            </div>
+          `;
+          el.addEventListener("click", () => {
+            if (state.visible.has(dev.id)) state.visible.delete(dev.id);
+            else state.visible.add(dev.id);
+            buildDeviceList();
+            updatePreview();
+          });
+          el.addEventListener("mouseenter", () => {
+            state.hoveredId = dev.id;
+            el.classList.add("highlighted");
+            updatePreview();
+          });
+          el.addEventListener("mouseleave", () => {
+            state.hoveredId = null;
+            el.classList.remove("highlighted");
+            updatePreview();
+          });
+          deviceListEl.appendChild(el);
+        });
+      });
+    }
+
+    function wireSegmented(id, onChange) {
+      const container = document.getElementById(id);
+      container.querySelectorAll("button").forEach((btn) => {
+        btn.addEventListener("click", () => {
+          container.querySelectorAll("button").forEach((b) => b.classList.remove("active"));
+          btn.classList.add("active");
+          onChange(btn.dataset.val);
+        });
+      });
+    }
+
+    wireSegmented("unitToggle", (val) => {
+      state.unit = val;
+      buildDeviceList();
+      updatePreview();
+    });
+
+    wireSegmented("orientToggle", (val) => {
+      state.orientation = val;
+      buildDeviceList();
+      updatePreview();
+    });
+
+    wireSegmented("alignToggle", (val) => {
+      state.align = val;
+      updatePreview();
+    });
+
+    wireSegmented("zoomToggle", (val) => {
+      state.zoom = val;
+      updatePreview();
+    });
+
+    wireSegmented("bgToggle", (val) => {
+      state.bg = val;
+      stage.className = `canvas-stage bg-${val}`;
+    });
+
+    document.getElementById("optLegend").addEventListener("change", (e) => {
+      state.showLegend = e.target.checked;
+      updatePreview();
+    });
+
+    document.getElementById("optRulers").addEventListener("change", (e) => {
+      state.showRulers = e.target.checked;
+      updatePreview();
+    });
+
+    document.getElementById("exportBtn").addEventListener("click", () => {
+      const exportCanvas = document.createElement("canvas");
+      const prevHover = state.hoveredId;
+      state.hoveredId = null;
+      renderToCanvas(exportCanvas, state.showLegend, state.showRulers);
+      state.hoveredId = prevHover;
+
+      const link = document.createElement("a");
+      link.download = `apple-screen-sizes-${state.unit}-${state.orientation}.png`;
+      link.href = exportCanvas.toDataURL("image/png");
+      link.click();
+    });
+
+    window.addEventListener("resize", () => {
+      if (state.zoom === "fit") updatePreview();
+    });
+
+    buildDeviceList();
+    updatePreview();
+  </script>
+</body>
+</html>
