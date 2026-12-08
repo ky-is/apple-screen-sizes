@@ -442,7 +442,7 @@
       zoom: "fit",
       bg: "checker",
       visible: new Set(DEVICES.filter((d) => !DEFAULT_DISABLED.has(d.id)).map((d) => d.id)),
-      hoveredId: null,
+      hoveredIds: new Set(),
       showSafeArea: true,
       showLegend: true,
       showRulers: true,
@@ -560,8 +560,8 @@
       DEVICES.forEach((dev) => {
         if (!state.visible.has(dev.id)) return;
         const { x: ox, y: oy, w, h, fillScale } = getDeviceRect(dev, layout);
-        const isHovered = state.hoveredId === dev.id;
-        const isDimmed = state.hoveredId && !isHovered;
+        const isHovered = state.hoveredIds.has(dev.id);
+        const isDimmed = state.hoveredIds.size > 0 && !isHovered;
 
         const lw = isHovered ? baseLineWidth * 1.5 : baseLineWidth;
         const half = lw / 2;
@@ -710,7 +710,7 @@
 
     function syncSidebarHighlight() {
       deviceListEl.querySelectorAll(".device-item").forEach((el) => {
-        el.classList.toggle("highlighted", el.dataset.id === state.hoveredId);
+        el.classList.toggle("highlighted", state.hoveredIds.has(el.dataset.id));
       });
     }
 
@@ -754,13 +754,13 @@
             updatePreview();
           });
           el.addEventListener("mouseenter", () => {
-            state.hoveredId = dev.id;
-            el.classList.add("highlighted");
+            state.hoveredIds = new Set([dev.id]);
+            syncSidebarHighlight();
             updatePreview();
           });
           el.addEventListener("mouseleave", () => {
-            state.hoveredId = null;
-            el.classList.remove("highlighted");
+            state.hoveredIds = new Set();
+            syncSidebarHighlight();
             updatePreview();
           });
           deviceListEl.appendChild(el);
@@ -851,18 +851,20 @@
         (dev) => state.visible.has(dev.id) && isNearRectOutline(cx, cy, getDeviceRect(dev, lastLayout), tol)
       );
 
-      const nextHover = matches.length === 1 ? matches[0].id : null;
-      if (nextHover !== state.hoveredId) {
-        state.hoveredId = nextHover;
+      const prevKey = [...state.hoveredIds].join(",");
+      const nextKey = matches.map((d) => d.id).join(",");
+      if (nextKey !== prevKey) {
+        state.hoveredIds = new Set(matches.map((d) => d.id));
         syncSidebarHighlight();
         updatePreview();
       }
 
-      if (nextHover) {
-        const dev = matches[0];
-        const { w, h } = getDims(dev);
-        const sa = getSafeInsets(dev);
-        tooltipEl.innerHTML = `<strong style="color:${dev.color}">${dev.name}</strong><br>${w} × ${h} ${state.unit} · Safe: T${sa.t} B${sa.b} L${sa.l} R${sa.r}`;
+      if (matches.length > 0) {
+        tooltipEl.innerHTML = matches.map((dev) => {
+          const { w, h } = getDims(dev);
+          const sa = getSafeInsets(dev);
+          return `<strong style="color:${dev.color}">${dev.name}</strong> <span style="opacity:.8">${w}×${h} ${state.unit} · Safe T${sa.t} B${sa.b} L${sa.l} R${sa.r}</span>`;
+        }).join("<br>");
         tooltipEl.style.left = `${e.clientX + 14}px`;
         tooltipEl.style.top = `${e.clientY + 14}px`;
         tooltipEl.style.display = "block";
@@ -876,22 +878,24 @@
     canvas.addEventListener("mouseleave", () => {
       tooltipEl.style.display = "none";
       canvas.style.cursor = "default";
-      if (state.hoveredId !== null) {
-        state.hoveredId = null;
+      if (state.hoveredIds.size > 0) {
+        state.hoveredIds = new Set();
         syncSidebarHighlight();
         updatePreview();
       }
     });
 
     canvas.addEventListener("click", async (e) => {
-      if (!state.hoveredId) return;
-      const dev = DEVICES.find((d) => d.id === state.hoveredId);
-      if (!dev) return;
-      const { w, h } = getDims(dev);
-      const text = `${w}x${h}`;
+      if (state.hoveredIds.size === 0) return;
+      const matched = DEVICES.filter((d) => state.hoveredIds.has(d.id));
+      const text = matched.length === 1
+        ? (() => { const { w, h } = getDims(matched[0]); return `${w}x${h}`; })()
+        : matched.map((d) => { const { w, h } = getDims(d); return `${d.name}: ${w}x${h}`; }).join("\n");
       try {
         await navigator.clipboard.writeText(text);
-        tooltipEl.innerHTML = `<strong style="color:${dev.color}">Copied ${w} × ${h} ${state.unit}</strong>`;
+        tooltipEl.innerHTML = matched.length === 1
+          ? `<strong style="color:${matched[0].color}">Copied ${text} ${state.unit}</strong>`
+          : `<strong>Copied ${matched.length} sizes (${state.unit})</strong>`;
         tooltipEl.style.left = `${e.clientX + 14}px`;
         tooltipEl.style.top = `${e.clientY + 14}px`;
         tooltipEl.style.display = "block";
@@ -900,10 +904,10 @@
 
     document.getElementById("exportBtn").addEventListener("click", () => {
       const exportCanvas = document.createElement("canvas");
-      const prevHover = state.hoveredId;
-      state.hoveredId = null;
+      const prevHover = state.hoveredIds;
+      state.hoveredIds = new Set();
       renderToCanvas(exportCanvas, state.showLegend, state.showRulers);
-      state.hoveredId = prevHover;
+      state.hoveredIds = prevHover;
 
       const link = document.createElement("a");
       link.download = `apple-screen-sizes-${state.unit}-${state.orientation}.png`;
