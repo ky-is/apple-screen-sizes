@@ -477,13 +477,21 @@
       const maxH = Math.max(...allDims.map((d) => d.h));
 
       const isPt = state.unit === "pt";
+      const s = isPt ? 0.56 : 1.0;
+      const visibleCats = ["iPad", "iPhone"].filter((cat) =>
+        DEVICES.some((d) => d.category === cat && state.visible.has(d.id))
+      ).length;
+      const legendH = includeLegend
+        ? Math.round((220 + active.length * 50 + visibleCats * 60) * s)
+        : 0;
+
       const margin = includeRulers ? (isPt ? 56 : 100) : (isPt ? 24 : 40);
       const legendGap = includeLegend ? (isPt ? 44 : 80) : 0;
       const legendW = includeLegend ? (isPt ? 420 : 760) : 0;
 
       const totalW = margin + maxW + legendGap + legendW + margin;
-      const totalH = margin + maxH + margin;
-      return { maxW, maxH, margin, legendGap, legendW, totalW, totalH, isPt };
+      const totalH = margin + Math.max(maxH, legendH) + margin;
+      return { maxW, maxH, margin, legendGap, legendW, legendH, totalW, totalH, isPt };
     }
 
     function renderToCanvas(targetCanvas, includeLegend, includeRulers) {
@@ -582,11 +590,7 @@
         const s = isPt ? 0.56 : 1.0;
         const lx = margin + maxW + legendGap;
         const ly = margin;
-        const visibleCount = DEVICES.filter((d) => state.visible.has(d.id)).length;
-        const visibleCats = ["iPad", "iPhone"].filter((cat) =>
-          DEVICES.some((d) => d.category === cat && state.visible.has(d.id))
-        ).length;
-        const panelH = Math.round((220 + visibleCount * 50 + visibleCats * 60) * s);
+        const panelH = layout.legendH;
 
         ctx.save();
         ctx.fillStyle = "rgba(18, 20, 26, 0.88)";
@@ -616,6 +620,7 @@
         ["iPad", "iPhone"].forEach((cat) => {
           const items = DEVICES.filter((d) => d.category === cat && state.visible.has(d.id));
           if (!items.length) return;
+          ctx.textAlign = "left";
           ctx.fillStyle = "rgba(150, 156, 172, 0.95)";
           ctx.font = `600 ${Math.round(21 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
           ctx.fillText(cat === "iPad" ? "iPAD (2× RETINA)" : "iPHONE (3× RETINA)", lx + pad, cy);
