@@ -355,6 +355,14 @@
           <button data-val="center">Centered</button>
         </div>
       </div>
+
+      <div class="control-row">
+        <span class="control-label">Scale</span>
+        <div class="segmented" id="scaleToggle">
+          <button data-val="actual" class="active">Actual</button>
+          <button data-val="fill">Fill (Crop)</button>
+        </div>
+      </div>
     </div>
 
     <div class="device-list" id="deviceList"></div>
@@ -430,6 +438,7 @@
       unit: "px",
       orientation: "portrait",
       align: "topleft",
+      scaleMode: "actual",
       zoom: "fit",
       bg: "checker",
       visible: new Set(DEVICES.filter((d) => !DEFAULT_DISABLED.has(d.id)).map((d) => d.id)),
@@ -464,10 +473,15 @@
     }
 
     function getDeviceRect(dev, layout) {
-      const { w, h } = getDims(dev);
-      const ox = state.align === "topleft" ? layout.margin : layout.margin + Math.floor((layout.maxW - w) / 2);
-      const oy = state.align === "topleft" ? layout.margin : layout.margin + Math.floor((layout.maxH - h) / 2);
-      return { x: ox, y: oy, w, h };
+      const { w: rawW, h: rawH } = getDims(dev);
+      const fillScale = state.scaleMode === "fill"
+        ? Math.min(layout.maxW / rawW, layout.maxH / rawH)
+        : 1;
+      const w = rawW * fillScale;
+      const h = rawH * fillScale;
+      const ox = state.align === "topleft" ? layout.margin : layout.margin + (layout.maxW - w) / 2;
+      const oy = state.align === "topleft" ? layout.margin : layout.margin + (layout.maxH - h) / 2;
+      return { x: ox, y: oy, w, h, fillScale };
     }
 
     function computeLayout(includeLegend, includeRulers) {
@@ -545,7 +559,7 @@
 
       DEVICES.forEach((dev) => {
         if (!state.visible.has(dev.id)) return;
-        const { x: ox, y: oy, w, h } = getDeviceRect(dev, layout);
+        const { x: ox, y: oy, w, h, fillScale } = getDeviceRect(dev, layout);
         const isHovered = state.hoveredId === dev.id;
         const isDimmed = state.hoveredId && !isHovered;
 
@@ -564,10 +578,10 @@
 
         if (state.showSafeArea) {
           const sa = getSafeInsets(dev);
-          const saX = ox + sa.l;
-          const saY = oy + sa.t;
-          const saW = w - sa.l - sa.r;
-          const saH = h - sa.t - sa.b;
+          const saX = ox + sa.l * fillScale;
+          const saY = oy + sa.t * fillScale;
+          const saW = w - (sa.l + sa.r) * fillScale;
+          const saH = h - (sa.t + sa.b) * fillScale;
           const saLw = isPt ? 1.25 : 2.5;
           ctx.lineWidth = saLw;
           ctx.lineCap = "butt";
@@ -612,8 +626,9 @@
         ctx.fillStyle = "rgba(180, 185, 198, 0.9)";
         ctx.font = `400 ${Math.round(20 * s)}px -apple-system, BlinkMacSystemFont, sans-serif`;
         const unitLabel = state.unit === "px" ? "1:1 Native Physical Pixels" : "1:1 Logical Points (pt)";
-        const alignLabel = state.align === "topleft" ? "Top-Left Aligned" : "Centered";
-        ctx.fillText(`${unitLabel}  •  ${alignLabel}`, lx + pad, cy);
+        const alignLabel = state.align === "topleft" ? "Top-Left" : "Centered";
+        const scaleLabel = state.scaleMode === "fill" ? " • Fill Crop" : "";
+        ctx.fillText(`${unitLabel} • ${alignLabel}${scaleLabel}`, lx + pad, cy);
 
         cy += 52 * s;
 
@@ -781,6 +796,11 @@
       updatePreview();
     });
 
+    wireSegmented("scaleToggle", (val) => {
+      state.scaleMode = val;
+      updatePreview();
+    });
+
     wireSegmented("zoomToggle", (val) => {
       state.zoom = val;
       updatePreview();
@@ -907,6 +927,7 @@
       if (state.showRulers) bits |= (1 << 18);
       bits |= ((Math.max(0, BG_VALS.indexOf(state.bg)) & 3) << 19);
       bits |= ((Math.max(0, ZOOM_VALS.indexOf(state.zoom)) & 3) << 21);
+      if (state.scaleMode === "fill") bits |= (1 << 23);
       return bits.toString(36);
     }
 
@@ -925,6 +946,7 @@
       state.showRulers = (bits & (1 << 18)) !== 0;
       state.bg = BG_VALS[(bits >> 19) & 3] || "checker";
       state.zoom = ZOOM_VALS[(bits >> 21) & 3] || "fit";
+      state.scaleMode = (bits & (1 << 23)) ? "fill" : "actual";
       return true;
     }
 
@@ -937,6 +959,7 @@
       setSeg("unitToggle", state.unit);
       setSeg("orientToggle", state.orientation);
       setSeg("alignToggle", state.align);
+      setSeg("scaleToggle", state.scaleMode);
       setSeg("zoomToggle", state.zoom);
       setSeg("bgToggle", state.bg);
       stage.className = `canvas-stage bg-${state.bg}`;
